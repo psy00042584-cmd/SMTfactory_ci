@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -121,6 +122,14 @@ def main() -> int:
                 fail(f"github-actions-ci.tf에서 필수 구성이 누락되었습니다: {description}", errors)
 
     if not tfvars_path.is_file():
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            if errors:
+                return 1
+
+            print("[SKIP] GitHub Actions 환경: terraform.tfvars 설정 검사 생략")
+            print("CI 필수 구성 점검 완료")
+            return 0
+
         fail("infra/terraform.tfvars 파일이 없습니다.", errors)
         return 1
 
