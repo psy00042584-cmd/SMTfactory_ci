@@ -12,7 +12,7 @@ variable "environment" {
   type        = string
 }
 variable "project_name" {
-  default     = "smt-ftr-pjt"
+  default     = "smt-ftr"
   description = "리소스에 적용한 프로젝트명"
   type        = string
 }
