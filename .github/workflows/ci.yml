@@ -291,8 +291,8 @@ jobs:
             "WEB_IMAGE=${WEB_IMAGE}:${IMAGE_TAG}" \
             "WAS_IMAGE=${WAS_IMAGE}:${IMAGE_TAG}"
 
-          kustomize build . > /tmp/ai-cp2-13.yaml
-          test -s /tmp/ai-cp2-13.yaml
+          kustomize build . > /tmp/smt-ftr.yaml
+          test -s /tmp/smt-ftr.yaml
 
       - name: Commit and push CD change
         working-directory: tf-k8s-cd

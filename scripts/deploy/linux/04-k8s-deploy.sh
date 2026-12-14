@@ -6,7 +6,7 @@ INFRA_DIR="${SOURCE_REPO_ROOT}/infra"
 GITOPS_REPO_DIR="${GITOPS_REPO_DIR:-$(dirname "${SOURCE_REPO_ROOT}")/devops_tf_k8s_cd}"
 K8S_SOURCE_DIR="${GITOPS_REPO_DIR}/k8s"
 SOURCE_KUSTOMIZATION="${K8S_SOURCE_DIR}/overlays/dev/kustomization.yaml"
-APP_NAMESPACE="${APP_NAMESPACE:-ai-cp2-13}"
+APP_NAMESPACE="${APP_NAMESPACE:-smt-ftr}"
 IMAGE_TAG="${IMAGE_TAG:-k8s-auto}"
 PYTHON_CMD="${PYTHON_CMD:-python3}"
 if ! command -v "${PYTHON_CMD}" >/dev/null 2>&1 && [[ "${PYTHON_CMD}" == python3 ]]; then
