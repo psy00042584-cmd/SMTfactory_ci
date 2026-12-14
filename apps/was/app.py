@@ -4,9 +4,15 @@ import socket
 from contextlib import closing
 import pymysql
 from fastapi import FastAPI, HTTPException
+from prometheus_fastapi_instrumentator import Instrumentator
 
 # 2. FastAPI 객체 생성
 app = FastAPI(title="EKS Auto Mode WAS", version="1.0.0-auto")
+
+# Prometheus 메트릭 제공
+Instrumentator(
+    excluded_handlers=["/metrics", "/health"]
+).instrument(app).expose(app, endpoint="/metrics")
 
 # 3. 일반 커스텀 함수
 def required_env(name: str) -> str:
