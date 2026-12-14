@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 SOURCE_REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 INFRA_DIR="${SOURCE_REPO_ROOT}/infra"
-GITOPS_REPO_DIR="${GITOPS_REPO_DIR:-$(dirname "${SOURCE_REPO_ROOT}")/devops_tf_k8s_cd}"
+GITOPS_REPO_DIR="${GITOPS_REPO_DIR:-$(dirname "${SOURCE_REPO_ROOT}")/SMTfactory_cd}"
 K8S_SOURCE_DIR="${GITOPS_REPO_DIR}/k8s"
 SOURCE_KUSTOMIZATION="${K8S_SOURCE_DIR}/overlays/dev/kustomization.yaml"
 APP_NAMESPACE="${APP_NAMESPACE:-smt-ftr}"
