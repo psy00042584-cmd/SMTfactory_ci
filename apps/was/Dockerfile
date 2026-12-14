@@ -1,18 +1,31 @@
-FROM python:3.14.0-slim
+FROM python:3.12-slim
 
-# 환경변수
-# PYTHON DONT WRITE BYTECODE : import 처리할대 캐시파일(.pyc) 생성 말아라
-# import 처리하면 바이트 코드로 변환되서 제공되는데 파일로 저장 x
-# PYTHON UN BUFFERED : 파이썬의 표준 출력 및 오류를 버퍼링 하지 말고 즉시 출력하라
-# 파이썬 기반 Docker 기반 컨테이너 구성시 권장 설정임
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+# 파이썬 컨테이너 권장 환경변수 (.pyc 미생성, 즉시 로그 출력, UTF-8 고정)
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PYTHONUTF8=1
 
 WORKDIR /app
-COPY requirements.txt .
-RUN pip install --no-cache-dir --upgrade -r requirements.txt
-COPY app.py .
 
-# 포트
+# 의존성 설치 (Flask/Hyperflask는 WSGI 앱이므로 gunicorn 포함)
+COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
+
+# WAS 실행에 필요한 애플리케이션 파일 복사
+COPY app/ ./app/
+COPY run.py init_db.py config.yml ./
+
+# non-root 실행 사용자 및 런타임 data 디렉터리 준비
+RUN groupadd -r appuser && useradd -r -g appuser appuser && \
+    mkdir -p /app/data && chown -R appuser:appuser /app
+
+USER appuser
+
 EXPOSE 8000
-# 서버 가동 => 컴포즈에서 처리
-CMD [ "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000" ]
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)" || exit 1
+
+# WSGI 프로덕션 서버로 실행 (--preload 미사용: worker별 DB 커넥션 분리)
+CMD ["gunicorn", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "4", "--access-logfile", "-", "--error-logfile", "-", "run:create_app()"]
