@@ -27,7 +27,7 @@ export function mountPqmsDashboard() {
     alarmAudioEnabled: false,
     settings: { test_interval: 5000, refresh_interval: 5000, chart_x_cnt: 10 },
     specs: [],
-    codeMasters: [],
+    codeItems: [],
     seriesByProc: {},
     individualCache: {},
     collapsedProcs: {
@@ -130,7 +130,7 @@ export function mountPqmsDashboard() {
     banner.textContent = "";
 
     const procNameMap = new Map();
-    for (const m of state.codeMasters) {
+    for (const m of state.codeItems) {
       if (m.code_group === "PROC") procNameMap.set(m.code, m.code_name);
     }
 
@@ -279,11 +279,18 @@ export function mountPqmsDashboard() {
     try {
       localStorage.setItem("pqms-visual-theme", state.visualTheme);
     } catch (_) {}
+    const alarmBtn = document.getElementById("alarmAudioToggleBtn");
+    if (alarmBtn) {
+      alarmBtn.classList.toggle("hidden", !isField);
+    }
     if (!isField) {
+      state.alarmAudioEnabled = false;
+      try {
+        localStorage.removeItem("pqms-alarm-audio-enabled");
+      } catch (_) {}
       pqmsAlarmAudio.stop();
       lastAnnouncedBatchKey = "";
-    } else if (state.alarmAudioEnabled) {
-      pqmsAlarmAudio.unlock();
+      renderAlarmAudioIcon(false);
     }
     const badge = document.getElementById("fieldModeBadge");
     if (badge) badge.classList.toggle("hidden", !isField);
@@ -302,10 +309,10 @@ export function mountPqmsDashboard() {
   }
 
   function applyAlarmAudio(nextEnabled, notifyToast = false) {
-    const enabled = Boolean(nextEnabled);
+    const enabled = state.visualTheme === "field" && Boolean(nextEnabled);
     state.alarmAudioEnabled = enabled;
     try {
-      localStorage.setItem("pqms-alarm-audio-enabled", enabled ? "true" : "false");
+      localStorage.removeItem("pqms-alarm-audio-enabled");
     } catch (_) {}
     updateAlarmAudioBadge();
     renderAlarmAudioIcon(enabled);
@@ -324,18 +331,10 @@ export function mountPqmsDashboard() {
     renderPlantAlarmBanner();
 
     if (notifyToast) {
-      if (state.visualTheme === "field") {
-        if (!pqmsAlarmAudio.isBusy()) {
-          pqmsAlarmAudio.playConfirmationBeep();
-        }
-        showToast("success", "현장 경보음 및 음성안내 모드가 활성화되었습니다.");
-      } else {
+      if (!pqmsAlarmAudio.isBusy()) {
         pqmsAlarmAudio.playConfirmationBeep();
-        showToast(
-          "success",
-          "경보음·음성안내 모드가 활성화되었습니다. (현장 테마 전환 시 자동 동작)"
-        );
       }
+      showToast("success", "현장 경보음 및 음성안내 모드가 활성화되었습니다.");
     }
   }
 
@@ -351,7 +350,7 @@ export function mountPqmsDashboard() {
     grid.textContent = "";
 
     const procNameMap = new Map();
-    for (const m of state.codeMasters) {
+    for (const m of state.codeItems) {
       if (m.code_group === "PROC") procNameMap.set(m.code, m.code_name);
     }
 
@@ -393,7 +392,7 @@ export function mountPqmsDashboard() {
       const payload = await apiFetch("/api/pqms/dashboard" + qs, { method: "GET" });
       state.settings = payload.settings;
       state.specs = payload.specs || [];
-      state.codeMasters = payload.codeMasters || [];
+      state.codeItems = payload.codeItems || [];
       state.seriesByProc = payload.seriesByProc || {};
       state.latestTimestamp = payload.latestTimestamp;
       state.storageError = null;
@@ -545,14 +544,12 @@ export function mountPqmsDashboard() {
 
   let savedTheme = "light";
   let savedVisualTheme = "elegant";
-  let savedAlarmAudio = false;
   try {
     const raw = localStorage.getItem("pqms-theme");
     if (raw === "dark" || raw === "light") savedTheme = raw;
     const rawVisual = localStorage.getItem("pqms-visual-theme");
     if (rawVisual === "field" || rawVisual === "elegant") savedVisualTheme = rawVisual;
-    const rawAudio = localStorage.getItem("pqms-alarm-audio-enabled");
-    if (rawAudio === "true") savedAlarmAudio = true;
+    localStorage.removeItem("pqms-alarm-audio-enabled");
   } catch (_) {}
 
   mountSharedSvgDefs(document.getElementById("sharedSvgDefsRoot"));
@@ -577,19 +574,14 @@ export function mountPqmsDashboard() {
 
   applyTheme(savedTheme);
   applyVisualTheme(savedVisualTheme, false);
-  applyAlarmAudio(savedAlarmAudio, false);
+  applyAlarmAudio(false, false);
   rebuildProcessGrid();
-
-  if (savedAlarmAudio && typeof window !== "undefined") {
-    const handleGestureUnlock = () => pqmsAlarmAudio.unlock();
-    window.addEventListener("pointerdown", handleGestureUnlock, { once: true, passive: true });
-    window.addEventListener("keydown", handleGestureUnlock, { once: true, passive: true });
-  }
 
   document.getElementById("visualThemeToggleBtn").addEventListener("click", () => {
     applyVisualTheme(state.visualTheme === "elegant" ? "field" : "elegant", true);
   });
   document.getElementById("alarmAudioToggleBtn").addEventListener("click", () => {
+    if (state.visualTheme !== "field") return;
     applyAlarmAudio(!state.alarmAudioEnabled, true);
   });
   document.getElementById("themeToggleBtn").addEventListener("click", () => {

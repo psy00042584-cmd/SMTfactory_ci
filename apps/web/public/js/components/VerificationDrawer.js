@@ -115,7 +115,7 @@ export function mountVerificationDrawer(
   const settingsTable = el("table", "data-table");
   const sHead = el("thead");
   const sHeadTr = el("tr");
-  for (const hText of ["id", "test_interval", "refresh_interval", "chart_x_cnt"]) {
+  for (const hText of ["app_settings_id", "test_interval", "refresh_interval", "chart_x_cnt"]) {
     sHeadTr.appendChild(el("th", null, hText));
   }
   sHead.appendChild(sHeadTr);
@@ -137,7 +137,7 @@ export function mountVerificationDrawer(
   const rHead = el("thead");
   const rHeadTr = el("tr");
   for (const [hText, cls] of [
-    ["id", null],
+    ["proc_result_id", null],
     ["공정", null],
     ["물질", null],
     ["결과", "text-right"],
@@ -178,7 +178,7 @@ export function mountVerificationDrawer(
       settingsTableBody.textContent = "";
       for (const r of snap.settingsRows) {
         const tr = el("tr");
-        tr.appendChild(el("td", null, r.id));
+        tr.appendChild(el("td", null, r.app_settings_id));
         tr.appendChild(el("td", null, r.test_interval + " (" + formatMillisecondDuration(r.test_interval) + ")"));
         tr.appendChild(el("td", null, r.refresh_interval + " (" + formatMillisecondDuration(r.refresh_interval) + ")"));
         tr.appendChild(el("td", null, r.chart_x_cnt));
@@ -196,7 +196,7 @@ export function mountVerificationDrawer(
       } else {
         for (const r of snap.latestResults) {
           const tr = el("tr");
-          tr.appendChild(el("td", null, r.id));
+          tr.appendChild(el("td", null, r.proc_result_id));
           tr.appendChild(el("td", null, r.proc_code));
           tr.appendChild(el("td", null, (ANALYTE_META[r.atom_code] && ANALYTE_META[r.atom_code].name) || r.atom_code));
           tr.appendChild(el("td", "text-right", r.result));

@@ -125,12 +125,16 @@ class PqmsAlarmAudioController {
   playConfirmationBeep() {
     const ctx = this.getAudioContext();
     if (!ctx) return;
+    const schedule = () => {
+      const now = ctx.currentTime;
+      this.scheduleTone(ctx, 660, "sine", now, 0.08, 0.08);
+      this.scheduleTone(ctx, 880, "sine", now + 0.09, 0.1, 0.08);
+    };
     if (ctx.state === "suspended") {
-      ctx.resume().catch(() => {});
+      ctx.resume().then(schedule).catch(() => {});
+    } else {
+      schedule();
     }
-    const now = ctx.currentTime;
-    this.scheduleTone(ctx, 660, "sine", now, 0.08, 0.08);
-    this.scheduleTone(ctx, 880, "sine", now + 0.09, 0.1, 0.08);
   }
 
   scheduleTone(ctx, freqHz, type, startTime, durationSec, peakGain) {
@@ -162,28 +166,34 @@ class PqmsAlarmAudioController {
   playAlarmTone(severity) {
     const ctx = this.getAudioContext();
     if (!ctx) return 0;
-    if (ctx.state === "suspended") {
-      ctx.resume().catch(() => {});
-    }
 
-    const now = ctx.currentTime;
-    if (severity === "danger") {
-      const pulses = [
-        [0.0, 880, 0.14],
-        [0.16, 660, 0.14],
-        [0.34, 880, 0.14],
-        [0.5, 660, 0.14],
-        [0.68, 988, 0.18],
-      ];
-      for (const [offset, freq, dur] of pulses) {
-        this.scheduleTone(ctx, freq, "triangle", now + offset, dur, 0.18);
+    const schedule = () => {
+      const now = ctx.currentTime;
+      if (severity === "danger") {
+        const pulses = [
+          [0.0, 880, 0.14],
+          [0.16, 660, 0.14],
+          [0.34, 880, 0.14],
+          [0.5, 660, 0.14],
+          [0.68, 988, 0.18],
+        ];
+        for (const [offset, freq, dur] of pulses) {
+          this.scheduleTone(ctx, freq, "triangle", now + offset, dur, 0.18);
+        }
+        return;
       }
-      return 920;
+
+      this.scheduleTone(ctx, 587.33, "sine", now, 0.16, 0.14);
+      this.scheduleTone(ctx, 739.99, "sine", now + 0.2, 0.18, 0.14);
+    };
+
+    if (ctx.state === "suspended") {
+      ctx.resume().then(schedule).catch(() => {});
+    } else {
+      schedule();
     }
 
-    this.scheduleTone(ctx, 587.33, "sine", now, 0.16, 0.14);
-    this.scheduleTone(ctx, 739.99, "sine", now + 0.2, 0.18, 0.14);
-    return 460;
+    return severity === "danger" ? 920 : 460;
   }
 
   speakKorean(text, severity, token, onDone) {
@@ -194,7 +204,9 @@ class PqmsAlarmAudioController {
 
     const synth = window.speechSynthesis;
     try {
-      synth.cancel();
+      if (synth.speaking || synth.pending) {
+        synth.cancel();
+      }
     } catch (_) {}
 
     const utterance = new SpeechSynthesisUtterance(text);

@@ -225,7 +225,7 @@ export function createIndividualAreaChart({ procCode, atomCode, procName, spec, 
     update(nextItems) {
       const state = getState();
       items = nextItems || [];
-      const sig = items.map((r) => r.id + ":" + r.result).join(",");
+      const sig = items.map((r) => r.proc_result_id + ":" + r.result).join(",");
       if (sig === lastSignature) return;
       lastSignature = sig;
 

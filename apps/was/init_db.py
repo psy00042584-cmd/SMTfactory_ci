@@ -33,10 +33,18 @@ def main() -> None:
 
     print("[PQMS MySQL 초기화 완료]")
     print(f" - code_group: {len(snap['codeGroups'])}건")
-    print(f" - code_master: {len(snap['codeMasters'])}건")
+    print(f" - code_item: {len(snap['codeItems'])}건")
     print(f" - proc_test_spec: {len(snap['specs'])}건")
     print(f" - app_settings: {len(snap['settingsRows'])}행")
     print(f" - test_result: {snap['resultsCount']}건")
+
+    lctn = (snap.get("dbInfo") or {}).get("lowerCaseTableNames")
+    if lctn == 0:
+        print(
+            "[안내] 현재 MySQL 서버의 lower_case_table_names=0 입니다. "
+            "모든 테이블·컬럼은 소문자 및 utf8mb4_unicode_ci로 생성되었으나, "
+            "MySQL 서버 자체 설정(lower_case_table_names)은 서버 초기화 옵션으로만 변경 가능합니다."
+        )
 
 
 if __name__ == "__main__":

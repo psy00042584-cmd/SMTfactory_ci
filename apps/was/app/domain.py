@@ -9,7 +9,7 @@ from typing import Any, Dict, List
 from .seed import (  # noqa: F401 - re-exported for clean compatibility
     DEFAULT_APP_SETTINGS,
     INITIAL_CODE_GROUPS,
-    INITIAL_CODE_MASTERS,
+    INITIAL_CODE_ITEMS,
     INITIAL_PROC_TEST_SPECS,
     SEED_TIMESTAMP_UTC,
 )
@@ -116,3 +116,38 @@ def utc_iso_from_ms(epoch_ms: int) -> str:
 
 def now_utc_iso() -> str:
     return utc_iso_from_ms(int(time.time() * 1000))
+
+
+def _parse_utc_datetime(val: Any) -> datetime:
+    if isinstance(val, datetime):
+        if val.tzinfo is not None:
+            return val.astimezone(timezone.utc)
+        return val.replace(tzinfo=timezone.utc)
+    if isinstance(val, str):
+        raw = val.strip()
+        if raw.endswith("Z") or raw.endswith("z"):
+            raw = raw[:-1] + "+00:00"
+        dt = datetime.fromisoformat(raw)
+        if dt.tzinfo is not None:
+            return dt.astimezone(timezone.utc)
+        return dt.replace(tzinfo=timezone.utc)
+    raise TypeError(f"Unsupported datetime value: {type(val).__name__}")
+
+
+def mysql_dt3_from_iso(val: Any) -> str:
+    """Format datetime or ISO-8601 string into UTC 'YYYY-MM-DD HH:MM:SS.mmm' for MySQL DATETIME(3)."""
+    dt = _parse_utc_datetime(val)
+    return dt.strftime("%Y-%m-%d %H:%M:%S.") + f"{dt.microsecond // 1000:03d}"
+
+
+def utc_iso_from_db_dt(val: Any) -> Any:
+    """Normalize MySQL DATETIME(3) (datetime obj or string) to ISO-8601 UTC 'YYYY-MM-DDTHH:MM:SS.mmmZ'."""
+    if val is None:
+        return None
+    if isinstance(val, (datetime, str)):
+        try:
+            dt = _parse_utc_datetime(val)
+            return dt.strftime("%Y-%m-%dT%H:%M:%S.") + f"{dt.microsecond // 1000:03d}Z"
+        except Exception:
+            return val
+    return val

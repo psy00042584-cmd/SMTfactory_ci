@@ -7,18 +7,18 @@ export function detectSeriesTransition(prevItems, nextItems) {
   }
   if (
     prevItems.length === nextItems.length &&
-    prevItems.every((p, idx) => p.id === nextItems[idx].id)
+    prevItems.every((p, idx) => p.proc_result_id === nextItems[idx].proc_result_id)
   ) {
     return { mode: "idle", prevItems, nextItems, shiftCount: 0 };
   }
 
-  const firstNextId = nextItems[0].id;
+  const firstNextId = nextItems[0].proc_result_id;
   for (let shift = 1; shift < prevItems.length; shift++) {
-    if (prevItems[shift].id !== firstNextId) continue;
+    if (prevItems[shift].proc_result_id !== firstNextId) continue;
     const overlapLen = Math.min(prevItems.length - shift, nextItems.length);
     let match = true;
     for (let j = 0; j < overlapLen; j++) {
-      if (prevItems[shift + j].id !== nextItems[j].id) {
+      if (prevItems[shift + j].proc_result_id !== nextItems[j].proc_result_id) {
         match = false;
         break;
       }
@@ -28,7 +28,7 @@ export function detectSeriesTransition(prevItems, nextItems) {
     }
   }
 
-  if (prevItems[prevItems.length - 1].id === nextItems[nextItems.length - 1].id) {
+  if (prevItems[prevItems.length - 1].proc_result_id === nextItems[nextItems.length - 1].proc_result_id) {
     return { mode: "idle", prevItems, nextItems, shiftCount: 0 };
   }
   return { mode: "rise", prevItems: [], nextItems, shiftCount: 0 };

@@ -305,7 +305,7 @@ export function createSummaryAreaChart({ procCode, procName, containerBody, getS
       const state = getState();
       series = nextSeries;
       const sig = ANALYTE_ORDER.map((a) =>
-        (series[a] || []).map((r) => r.id + ":" + r.result).join(",")
+        (series[a] || []).map((r) => r.proc_result_id + ":" + r.result).join(",")
       ).join("|");
       if (sig === lastSignature) return;
       lastSignature = sig;
