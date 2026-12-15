@@ -38,7 +38,7 @@ terraform -chdir="%INFRA_DIR%" validate
 if errorlevel 1 goto :error
 
 echo [5/7] WAS Python syntax check
-"%PYTHON_CMD%" -m py_compile "%ROOT_DIR%\apps\was\app.py"
+"%PYTHON_CMD%" -m compileall -q "%ROOT_DIR%\apps\was"
 if errorlevel 1 goto :error
 
 echo [6/7] Build and health-check WEB image

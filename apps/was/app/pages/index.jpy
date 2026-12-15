@@ -1,0 +1,197 @@
+---
+from app.db import PqmsDatabaseError, get_store
+from app.domain import ALLOWED_CHART_COUNTS, DEFAULT_APP_SETTINGS
+
+try:
+    store = get_store()
+    dashboard = store.get_dashboard()
+    _settings_data = dashboard["settings"]
+except PqmsDatabaseError:
+    _settings_data = dict(DEFAULT_APP_SETTINGS)
+
+page.title = "PQMS — 공정 품질 감시 시스템 (Hyperflask)"
+page.settings = _settings_data
+page.allowed_counts = ALLOWED_CHART_COUNTS
+---
+<!doctype html>
+{% set _title = page.title if (page is defined and page.title is defined) else title %}
+{% set _settings = page.settings if (page is defined and page.settings is defined) else settings %}
+{% set _allowed_counts = page.allowed_counts if (page is defined and page.allowed_counts is defined) else allowed_counts %}
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() if csrf_token is defined else '' }}" />
+  <title>{{ _title }}</title>
+  <meta name="description" content="5대 가스 정제 공정의 실시간 성분(THC, O2, Xe, Kr) 농도 추이와 USL 초과 여부를 감시하는 Hyperflask 기반 PQMS 대시보드" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+  {% set _css_url = static_url('globals.css') if static_url is defined else url_for('static', filename='globals.css') %}
+  <link rel="stylesheet" href="{{ _css_url }}{{ '&' if '?' in _css_url else '?' }}v=20261215a" />
+</head>
+<body>
+  <div class="pqms-shell">
+    <!-- Shared SVG Gradients (mounted by js/components/SharedSvgDefs.js) -->
+    <div id="sharedSvgDefsRoot"></div>
+
+
+    <!-- App Header -->
+    <header class="app-header">
+      <div class="header-row">
+        <div class="brand-group">
+          <div class="brand-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1 class="app-title">
+              PQMS <span class="app-subtitle">(Process Quality Monitoring System · Hyperflask)</span>
+            </h1>
+            <div class="meta-row">
+              <span class="demo-badge">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2" />
+                  <path d="M8.5 2h7" />
+                  <path d="M7 16h10" />
+                </svg>
+                <span>데모 데이터 · 실제 센서 미연결</span>
+              </span>
+              <span id="fieldModeBadge" class="field-mode-badge hidden">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2 20a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8l-7 5V8l-7 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                  <path d="M17 18h1" /><path d="M12 18h1" /><path d="M7 18h1" />
+                </svg>
+                <span>현장 HMI 모드</span>
+              </span>
+              <span id="alarmAudioBadge" class="alarm-audio-badge hidden">
+                <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" />
+                  <path d="M16 9a5 5 0 0 1 0 6" />
+                  <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
+                </svg>
+                <span>경보·음성 ON</span>
+              </span>
+              <span class="ref-timestamp" id="refTimestamp">기준시각: —</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="controls-group">
+          <label class="field-chip" id="testIntervalWrap">
+            <span class="field-label">측정주기(0.001초)</span>
+            <input id="testInterval" class="field-input" type="number" min="1" step="1" value="{{ _settings.test_interval }}" />
+          </label>
+
+          <label class="field-chip" id="refreshIntervalWrap">
+            <span class="field-label">조회주기(0.001초)</span>
+            <input id="refreshInterval" class="field-input" type="number" min="1" step="1" value="{{ _settings.refresh_interval }}" />
+          </label>
+
+          <label class="field-chip">
+            <span class="field-label">표시값 개수</span>
+            <select id="chartCount" class="field-select">
+              {% for cnt in _allowed_counts %}
+              <option value="{{ cnt }}" {% if cnt == _settings.chart_x_cnt %}selected{% endif %}>{{ cnt }}</option>
+              {% endfor %}
+            </select>
+          </label>
+
+          <button id="saveSettingsBtn" type="button" class="btn-primary" aria-label="설정 저장">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
+              <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" />
+              <path d="M7 3v4a1 1 0 0 0 1 1h7" />
+            </svg>
+            <span>저장</span>
+          </button>
+
+          <button id="visualThemeToggleBtn" type="button" class="btn-icon" aria-label="테마 스타일 전환" title="테마 스타일 전환">
+            <span id="visualThemeIconSlot"></span>
+          </button>
+
+          <button id="alarmAudioToggleBtn" type="button" class="btn-icon hidden" aria-label="경보음 및 음성안내 전환" title="경보음 및 음성안내 전환">
+            <span id="alarmAudioIconSlot"></span>
+          </button>
+
+          <button id="themeToggleBtn" type="button" class="btn-icon" aria-label="테마 전환" title="테마 전환">
+            <span id="themeIconSlot"></span>
+          </button>
+
+          <button id="openDrawerBtn" type="button" class="btn-outline" aria-label="프로토타입 검증 및 데이터 도구 열기">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="21" x2="14" y1="4" y2="4" /><line x1="10" x2="3" y1="4" y2="4" />
+              <line x1="21" x2="12" y1="12" y2="12" /><line x1="8" x2="3" y1="12" y2="12" />
+              <line x1="21" x2="16" y1="20" y2="20" /><line x1="12" x2="3" y1="20" y2="20" />
+              <line x1="14" x2="14" y1="2" y2="6" /><line x1="8" x2="8" y1="10" y2="14" /><line x1="16" x2="16" y1="18" y2="22" />
+            </svg>
+            <span>검증</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="validationBanner" class="validation-banner hidden" role="alert">
+        <span id="validationText" class="validation-text"></span>
+        <button id="restoreDefaultsBtn" type="button" class="btn-danger-outline">기본값 복구</button>
+      </div>
+    </header>
+
+    <!-- Main Dashboard -->
+    <main class="main-content">
+      <!-- Legend Bar (Elegant Theme) -->
+      <div id="legendBar" class="legend-bar">
+        <div class="pqms-flow-xe legend-flow-bg" aria-hidden="true"></div>
+        <div class="legend-inner">
+          <div class="legend-group-row">
+            <div class="legend-group">
+              <span class="legend-muted">제거 대상:</span>
+              <span class="legend-item"><span class="dot dot-thc"></span>THC</span>
+              <span class="legend-item"><span class="dot dot-o2"></span>O₂</span>
+            </div>
+            <div class="legend-group">
+              <span class="legend-muted">제품 대상:</span>
+              <span class="legend-item"><span class="dot dot-xe"></span>Xe</span>
+              <span class="legend-item"><span class="dot dot-kr"></span>Kr</span>
+            </div>
+          </div>
+          <div class="legend-group">
+            <span class="legend-muted">게이지 상태 (USL=80%):</span>
+            <span class="legend-item"><span class="dot dot-normal"></span>정상 (&lt;75% USL)</span>
+            <span class="legend-item"><span class="dot dot-warning"></span>경고 (75~100% USL)</span>
+            <span class="legend-item"><span class="dot dot-danger"></span>부적합 (&gt;USL)</span>
+            <span class="mobile-scroll-hint">← 좌우 스크롤 (5개 공정) →</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Field Theme Plant-Wide Alarm Banner (ISA-101) -->
+      <div id="fieldAlarmBanner" class="field-alarm-banner hidden"></div>
+
+      <!-- Storage Error Panel -->
+      <div id="storageErrorPanel" class="storage-error-wrap hidden">
+        <article class="storage-error-card" role="alert">
+          <h2>저장소 읽기 오류</h2>
+          <p id="storageErrorMessage">MySQL 저장소 읽기 오류가 발생했습니다.</p>
+          <div class="storage-error-actions">
+            <button id="retryStorageBtn" type="button" class="btn-danger">다시 시도</button>
+            <button id="recoverAllBtn" type="button" class="btn-danger-outline">초기 데이터 복구</button>
+          </div>
+        </article>
+      </div>
+
+      <!-- 5-Process Grid -->
+      <div id="processGrid" class="process-grid" role="region" aria-label="공정별 품질 모니터링 영역"></div>
+    </main>
+
+    <!-- Toast -->
+    <div id="toastBanner" class="toast-banner hidden" role="status" aria-live="polite">
+      <span id="toastText"></span>
+    </div>
+
+    <!-- Verification & DB Inspector Drawer (mounted by js/components/VerificationDrawer.js) -->
+    <div id="verificationDrawerRoot"></div>
+  </div>
+
+  {% set _app_js_url = static_url('app.js') if static_url is defined else url_for('static', filename='app.js') %}
+  <script type="module" src="{{ _app_js_url }}{{ '&' if '?' in _app_js_url else '?' }}v=20261215a"></script>
+</body>
+</html>
