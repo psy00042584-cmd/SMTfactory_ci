@@ -137,6 +137,42 @@ class PqmsMySqlStore:
         self._conn: Any = None
         self._initialized = False
         self._table_map: Dict[str, str] = {}
+        
+    def recreate_database_schema(self) -> None:
+        with self._lock:
+            self._conn = self._get_connection()
+
+            try:
+                tables = self._fetchall(
+                    """
+                    SELECT table_name
+                    FROM information_schema.tables
+                    WHERE table_schema = %s
+                    AND table_type = 'BASE TABLE'
+                    """,
+                    (self.config.database,),
+                )
+
+                table_names = [
+                    str(row["table_name"])
+                    for row in tables
+                ]
+
+                self._execute("SET FOREIGN_KEY_CHECKS = 0")
+
+                try:
+                    for table_name in table_names:
+                        self._execute(
+                            f"DROP TABLE IF EXISTS `{table_name}`"
+                        )
+                finally:
+                    self._execute("SET FOREIGN_KEY_CHECKS = 1")
+
+                self._table_map = {}
+                self._initialized = False
+
+            finally:
+                self._close_connection()        
 
     def _require_driver(self) -> None:
         if pymysql is None or DictCursor is None:

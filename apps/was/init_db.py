@@ -21,9 +21,12 @@ def main() -> None:
     args = parser.parse_args()
 
     try:
-        store = get_store(skip_legacy_check=args.reset)
         if args.reset:
-            store.reset_all_data()
+            store = PqmsMySqlStore()
+            store.recreate_database_schema()
+            store.ensure_initialized()
+        else:
+            store = get_store()
         snap = store.get_snapshot()
     except PqmsDatabaseError as exc:
         print(f"[PQMS MySQL 초기화 실패] {exc}", file=sys.stderr)
