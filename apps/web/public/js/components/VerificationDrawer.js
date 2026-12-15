@@ -8,7 +8,7 @@ import { el, showToast, svgEl } from "../lib/dom.js";
 
 export function mountVerificationDrawer(
   mountEl,
-  { getState, onRefreshDashboard, onSimulateLoading, onResetAll }
+  { getState, onRefreshDashboard, onSimulateLoading, onResetAll, onRecreateTables }
 ) {
   if (!mountEl) {
     return {
@@ -91,12 +91,21 @@ export function mountVerificationDrawer(
   actResetAll.id = "actResetAll";
   actResetAll.type = "button";
 
+  const actRecreateTables = el(
+    "button",
+    "btn-danger-outline-sm drawer-action-span-2",
+    "DB 테이블 삭제 후 재생성"
+  );
+  actRecreateTables.id = "actRecreateTables";
+  actRecreateTables.type = "button";
+
   actionsGrid.appendChild(actForceTick);
   actionsGrid.appendChild(actSimLoading);
   actionsGrid.appendChild(actClearResults);
   actionsGrid.appendChild(actToggleSpecError);
   actionsGrid.appendChild(actSimStorageError);
   actionsGrid.appendChild(actResetAll);
+  actionsGrid.appendChild(actRecreateTables);
   actionsSection.appendChild(actionsGrid);
   drawerBody.appendChild(actionsSection);
 
@@ -303,6 +312,7 @@ export function mountVerificationDrawer(
   );
 
   actResetAll.addEventListener("click", () => runDrawerAction(onResetAll));
+  actRecreateTables.addEventListener("click", () => runDrawerAction(onRecreateTables));
 
   return {
     open,

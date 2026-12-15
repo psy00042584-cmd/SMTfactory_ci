@@ -4,6 +4,7 @@ from flask import Blueprint, jsonify, request
 
 from app.db import PqmsDatabaseError, get_store
 from app.domain import ALLOWED_CHART_COUNTS
+from app.load_sim import simulate_dashboard_get_cpu_load
 
 
 def register_dashboard_route(bp: Blueprint) -> None:
@@ -22,6 +23,7 @@ def register_dashboard_route(bp: Blueprint) -> None:
 
         try:
             payload = get_store().get_dashboard(limit_override)
+            simulate_dashboard_get_cpu_load()
             return jsonify(payload), 200
         except PqmsDatabaseError as exc:
             return jsonify({"error": str(exc)}), 500

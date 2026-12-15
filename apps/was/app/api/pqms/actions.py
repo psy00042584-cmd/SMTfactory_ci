@@ -14,6 +14,9 @@ def register_actions_route(bp: Blueprint) -> None:
 
         action = body.get("action")
         try:
+            if action == "recreateTables":
+                raw_store = get_store(ensure_init=False)
+                return jsonify({"settings": raw_store.recreate_tables()}), 200
             store = get_store()
             if action == "resetSettings":
                 return jsonify({"settings": store.reset_settings()}), 200

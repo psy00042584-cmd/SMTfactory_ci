@@ -26,7 +26,7 @@ page.allowed_counts = ALLOWED_CHART_COUNTS
   <meta name="description" content="5대 가스 정제 공정의 실시간 성분(THC, O2, Xe, Kr) 농도 추이와 USL 초과 여부를 감시하는 Hyperflask 기반 PQMS 대시보드" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
   {% set _css_url = static_url('globals.css') if static_url is defined else url_for('static', filename='globals.css') %}
-  <link rel="stylesheet" href="{{ _css_url }}{{ '&' if '?' in _css_url else '?' }}v=20261214a" />
+  <link rel="stylesheet" href="{{ _css_url }}{{ '&' if '?' in _css_url else '?' }}v=20261215a" />
 </head>
 <body>
   <div class="pqms-shell">
@@ -192,6 +192,6 @@ page.allowed_counts = ALLOWED_CHART_COUNTS
   </div>
 
   {% set _app_js_url = static_url('app.js') if static_url is defined else url_for('static', filename='app.js') %}
-  <script type="module" src="{{ _app_js_url }}{{ '&' if '?' in _app_js_url else '?' }}v=20261214a"></script>
+  <script type="module" src="{{ _app_js_url }}{{ '&' if '?' in _app_js_url else '?' }}v=20261215a"></script>
 </body>
 </html>

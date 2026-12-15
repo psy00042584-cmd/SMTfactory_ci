@@ -542,6 +542,21 @@ export function mountPqmsDashboard() {
     showToast("success", "MySQL 초기 규격·설정·샘플 데이터가 복원되었습니다.");
   }
 
+  async function handleRecreateTables() {
+    const res = await apiFetch("/api/pqms/actions", {
+      method: "POST",
+      body: JSON.stringify({ action: "recreateTables" }),
+    });
+    state.settings = res.settings;
+    setValidationError(null, null);
+    for (const k of PROCESS_ORDER) state.collapsedProcs[k] = false;
+    restartTickLoop();
+    restartPollLoop();
+    rebuildProcessGrid();
+    await refreshDashboardData(res.settings.chart_x_cnt, true);
+    showToast("success", "MySQL DB 테이블을 삭제하고 최신 스키마·초기 데이터로 재생성했습니다.");
+  }
+
   let savedTheme = "light";
   let savedVisualTheme = "elegant";
   try {
@@ -569,6 +584,7 @@ export function mountPqmsDashboard() {
         }, 1500);
       },
       onResetAll: handleResetAll,
+      onRecreateTables: handleRecreateTables,
     }
   );
 

@@ -338,7 +338,7 @@ class PqmsMySqlStore:
               LOWER(table_name) AS table_name,
               LOWER(column_name) AS column_name,
               LOWER(data_type) AS data_type,
-              datetime_precision AS datetime_precision
+              datetime_precision
             FROM information_schema.columns
             WHERE LOWER(table_schema) = LOWER(%s)
             """,
@@ -391,7 +391,54 @@ class PqmsMySqlStore:
         if not needs_migration:
             return None
 
-        raise PqmsDatabaseError("기존 PQMS 스키마가 감지되어 자동 삭제를 중단했습니다. 별도 v13 DB를 사용하세요.")
+        preserved_settings: Optional[Dict[str, Any]] = None
+        if "app_settings" in existing_tables:
+            set_cols = cols_by_table.get("app_settings", {})
+            order_col = "app_settings_id" if "app_settings_id" in set_cols else "id"
+            settings_tbl = self._tbl("app_settings")
+            try:
+                row = self._fetchone(
+                    f"""
+                    SELECT test_interval, refresh_interval, chart_x_cnt, updated_at
+                    FROM {settings_tbl}
+                    ORDER BY updated_at DESC, {order_col} DESC
+                    LIMIT 1
+                    """
+                )
+                if row is not None:
+                    check = validate_settings_input(
+                        int(row["test_interval"]),
+                        int(row["refresh_interval"]),
+                        int(row["chart_x_cnt"]),
+                    )
+                    if check["valid"]:
+                        preserved_settings = {
+                            "test_interval": int(row["test_interval"]),
+                            "refresh_interval": int(row["refresh_interval"]),
+                            "chart_x_cnt": int(row["chart_x_cnt"]),
+                            "updated_at": utc_iso_from_db_dt(row["updated_at"]) or now_utc_iso(),
+                        }
+            except Exception:
+                preserved_settings = None
+
+        self._execute("SET FOREIGN_KEY_CHECKS = 0")
+        try:
+            for drop_lower in (
+                "test_result",
+                "proc_test_spec",
+                "app_settings",
+                "code_master",
+                "code_item",
+                "code_group",
+            ):
+                actual_tbl = table_map.get(drop_lower)
+                if actual_tbl and _SAFE_IDENT_RE.fullmatch(actual_tbl):
+                    self._execute(f"DROP TABLE IF EXISTS {actual_tbl}")
+        finally:
+            self._execute("SET FOREIGN_KEY_CHECKS = 1")
+
+        self._refresh_table_map()
+        return preserved_settings
 
     def _create_schema(self) -> None:
         existing = self._refresh_table_map()
@@ -725,17 +772,14 @@ class PqmsMySqlStore:
                     (row["proc_code"], row["atom_code"], row["result"], tick_dt3),
                 )
 
-    def ensure_initialized(self, skip_legacy_check: bool = False) -> None:
+    def ensure_initialized(self) -> None:
         with self._lock:
-            self._ensure_initialized_unlocked(skip_legacy_check)
+            self._ensure_initialized_unlocked()
 
-    def _ensure_initialized_unlocked(self, skip_legacy_check: bool = False) -> None:
+    def _ensure_initialized_unlocked(self) -> None:
         if self._initialized:
             return
-        if skip_legacy_check:
-            preserved_settings = None
-        else:
-            preserved_settings = self._migrate_legacy_schema_if_needed()        
+        preserved_settings = self._migrate_legacy_schema_if_needed()
         self._create_schema()
         settings_tbl = self._tbl("app_settings")
         group_tbl = self._tbl("code_group")
@@ -790,10 +834,9 @@ class PqmsMySqlStore:
                 or current_ver != SPEC_SEED_VERSION
                 or current_model_ver != SCHEMA_MODEL_VERSION
             ):
-                if self._fetchone(f"SELECT 1 AS present FROM {result_tbl} LIMIT 1"):
-                    raise PqmsDatabaseError("측정 이력이 있어 자동 재초기화를 중단했습니다. DB 버전을 확인하세요.")
                 self._seed_items_and_specs()
                 settings = self._read_settings_internal()
+                self._execute(f"DELETE FROM {result_tbl}")
                 self._seed_initial_ticks(INITIAL_PROC_TEST_SPECS, settings)
                 self._set_meta("spec_seed_version", SPEC_SEED_VERSION)
                 self._set_meta("schema_model_version", SCHEMA_MODEL_VERSION)
@@ -1010,6 +1053,32 @@ class PqmsMySqlStore:
                 self._set_meta("seeded", "true")
                 return settings
 
+    def recreate_tables(self) -> Dict[str, Any]:
+        with self._lock:
+            self._ensure_connection()
+            table_map = self._refresh_table_map()
+            self._execute("SET FOREIGN_KEY_CHECKS = 0")
+            try:
+                for drop_lower in (
+                    "test_result",
+                    "proc_test_spec",
+                    "app_settings",
+                    "code_master",
+                    "code_item",
+                    "code_group",
+                    "pqms_meta",
+                ):
+                    actual_tbl = table_map.get(drop_lower) or drop_lower
+                    if _SAFE_IDENT_RE.fullmatch(actual_tbl):
+                        self._execute(f"DROP TABLE IF EXISTS {actual_tbl}")
+            finally:
+                self._execute("SET FOREIGN_KEY_CHECKS = 1")
+
+            self._table_map = {}
+            self._initialized = False
+            self._ensure_initialized_unlocked()
+            return self._read_settings_internal()
+
     def get_snapshot(self) -> Dict[str, Any]:
         with self._lock:
             self._ensure_initialized_unlocked()
@@ -1063,15 +1132,20 @@ _STORE_LOCK = threading.Lock()
 _DEFAULT_STORE: Optional[PqmsMySqlStore] = None
 
 
-def get_store(config: Optional[MySqlConfig] = None, skip_legacy_check: bool = False) -> PqmsMySqlStore:
+def get_store(
+    config: Optional[MySqlConfig] = None,
+    ensure_init: bool = True,
+) -> PqmsMySqlStore:
     if config is not None:
         store = PqmsMySqlStore(config=config)
-        store.ensure_initialized(skip_legacy_check=skip_legacy_check)
+        if ensure_init:
+            store.ensure_initialized()
         return store
 
     global _DEFAULT_STORE
     with _STORE_LOCK:
         if _DEFAULT_STORE is None:
             _DEFAULT_STORE = PqmsMySqlStore()
-        _DEFAULT_STORE.ensure_initialized(skip_legacy_check=skip_legacy_check)
+        if ensure_init:
+            _DEFAULT_STORE.ensure_initialized()
         return _DEFAULT_STORE
