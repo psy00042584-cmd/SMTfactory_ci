@@ -21,7 +21,7 @@ def main() -> None:
     args = parser.parse_args()
 
     try:
-        store = get_store()
+        store = get_store(skip_legacy_check=args.reset)
         if args.reset:
             store.reset_all_data()
         snap = store.get_snapshot()

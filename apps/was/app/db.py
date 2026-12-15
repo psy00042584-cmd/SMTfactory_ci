@@ -725,14 +725,17 @@ class PqmsMySqlStore:
                     (row["proc_code"], row["atom_code"], row["result"], tick_dt3),
                 )
 
-    def ensure_initialized(self) -> None:
+    def ensure_initialized(self, skip_legacy_check: bool = False) -> None:
         with self._lock:
-            self._ensure_initialized_unlocked()
+            self._ensure_initialized_unlocked(skip_legacy_check)
 
-    def _ensure_initialized_unlocked(self) -> None:
+    def _ensure_initialized_unlocked(self, skip_legacy_check: bool = False) -> None:
         if self._initialized:
             return
-        preserved_settings = self._migrate_legacy_schema_if_needed()
+        if skip_legacy_check:
+            preserved_settings = None
+        else:
+            preserved_settings = self._migrate_legacy_schema_if_needed()        
         self._create_schema()
         settings_tbl = self._tbl("app_settings")
         group_tbl = self._tbl("code_group")
@@ -1060,15 +1063,15 @@ _STORE_LOCK = threading.Lock()
 _DEFAULT_STORE: Optional[PqmsMySqlStore] = None
 
 
-def get_store(config: Optional[MySqlConfig] = None) -> PqmsMySqlStore:
+def get_store(config: Optional[MySqlConfig] = None, skip_legacy_check: bool = False) -> PqmsMySqlStore:
     if config is not None:
         store = PqmsMySqlStore(config=config)
-        store.ensure_initialized()
+        store.ensure_initialized(skip_legacy_check=skip_legacy_check)
         return store
 
     global _DEFAULT_STORE
     with _STORE_LOCK:
         if _DEFAULT_STORE is None:
             _DEFAULT_STORE = PqmsMySqlStore()
-        _DEFAULT_STORE.ensure_initialized()
+        _DEFAULT_STORE.ensure_initialized(skip_legacy_check=skip_legacy_check)
         return _DEFAULT_STORE
